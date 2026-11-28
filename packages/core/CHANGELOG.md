@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.2.9](https://github.com/Inist-CNRS/ezs/compare/@ezs/core@4.2.8...@ezs/core@4.2.9) (2026-11-28)
+
+**Note:** Version bump only for package @ezs/core
+
 ## [4.2.8](https://github.com/Inist-CNRS/ezs/compare/@ezs/core@4.2.7...@ezs/core@4.2.8) (2026-11-24)
 
 ### Bug Fixes
