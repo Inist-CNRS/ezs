@@ -157,24 +157,35 @@ Returns **[Object](https://developer.mozilla.org/docs/Web/JavaScript/Reference/G
 
 ### cache
 
-sous-pipeline exécuté uniqument si il n'est pas en cache
+Sous-pipeline exécuté uniquement s'il n'est pas en cache.
 
 *   si le résultat est en cache, il est renvoyé en flux sans exécuter le sous-pipeline ;
 *   sinon le sous-pipeline est exécuté, et ses sorties sont écrites dans le cache
     au fil de l'eau tout en étant transmises au statement suivant.
     Le cache n'est validé qu'à la fin du flux, et seulement s'il n'y a eu aucune erreur.
 
+> **Note**: fonctionne comme [spawn](#spawn) (un sous-pipeline par objet), avec
+> les mêmes paramètres `encoder` / `decoder` que [detach](#detach).
+
+Par défaut, la clé de cache est le hash de l'objet, de la définition du sous-pipeline
+(`file`, `script`, `command`, `commands`, `prepend`, `append`) et de `encoder` / `decoder` :
+modifier l'un d'eux invalide le cache. Avec `key`, la clé est fixée par l'appelant
+(seuls `encoder` / `decoder` restent pris en compte, pour garder le cache lisible).
+
 #### Parameters
 
-*   `file` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** fichier du sous-pipeline
-*   `script` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** script du sous-pipeline
-*   `command` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** commande du sous-pipeline
-*   `commands` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** commandes du sous-pipeline
+*   `file` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** le sous-pipeline est décrit dans un fichier
+*   `script` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** le sous-pipeline est décrit dans une chaîne de caractères
+*   `commands` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** le sous-pipeline est décrit dans un objet
+*   `command` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** le sous-pipeline est décrit dans une commande de type URL
 *   `prepend` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** commandes ajoutées avant
 *   `append` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** commandes ajoutées après
+*   `logger` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** pipeline dédié (décrit dans un fichier) pour tracer ou journaliser les erreurs
 *   `key` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** clé de cache (défaut : hash de l'objet + définition du sous-pipeline)
 *   `location` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)?** répertoire du cache (défaut : tmpdir)
 *   `ttl` **[Number](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Number)** durée de vie du cache en ms (optional, default `86400000`)
+*   `encoder` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)** le statement qui encode chaque objet avant son écriture dans le cache (optional, default `pack`)
+*   `decoder` **[String](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/String)** le statement qui décode chaque objet lu depuis le cache (optional, default `unpack`)
 
 Returns **[Object](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Object)**&#x20;
 
