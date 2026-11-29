@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.2.10](https://github.com/Inist-CNRS/ezs/compare/@ezs/core@4.2.9...@ezs/core@4.2.10) (2026-11-29)
+
+### Bug Fixes
+
+-   🐛 add encoder/decoder to [cache] ([fa28ffa](https://github.com/Inist-CNRS/ezs/commit/fa28ffaf8d3a56ca5c36ed04ed96aee87e7fbf60))
+
 ## [4.2.9](https://github.com/Inist-CNRS/ezs/compare/@ezs/core@4.2.8...@ezs/core@4.2.9) (2026-11-28)
 
 **Note:** Version bump only for package @ezs/core
