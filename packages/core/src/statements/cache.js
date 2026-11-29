@@ -1,4 +1,3 @@
-import { createHash } from 'crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import cacache from 'cacache';
@@ -8,6 +7,9 @@ import { sha } from './identify.js';
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+// Mêmes valeurs par défaut que le statement detach
+const DEFAULT_ENCODER = 'pack';
+const DEFAULT_DECODER = 'unpack';
 
 function collectExpiredKeys(cachePath, ttlMs) {
     return new Promise((resolve, reject) => {
@@ -121,7 +123,8 @@ export async function cacheGetStream(
     ezs,
     cachePath,
     cacheKey,
-    ttlMs = DEFAULT_TTL_MS
+    ttlMs = DEFAULT_TTL_MS,
+    decoder = DEFAULT_DECODER
 ) {
     const info = await cacache.get.info(cachePath, cacheKey);
     if (!info || Date.now() - info.time > ttlMs) {
@@ -133,7 +136,7 @@ export async function cacheGetStream(
     }
     return pipeline(
         cacache.get.stream.byDigest(cachePath, info.integrity),
-        ezs('unpack'),
+        ezs(decoder),
         (error) => {
             if (error) {
                 // contenu illisible (ex. EINTEGRITY) : on retire l'entrée, l'erreur remonte au flux
@@ -144,22 +147,34 @@ export async function cacheGetStream(
 }
 
 /**
- * sous-pipeline exécuté uniqument si il n'est pas en cache
+ * Sous-pipeline exécuté uniquement s'il n'est pas en cache.
+ *
  * - si le résultat est en cache, il est renvoyé en flux sans exécuter le sous-pipeline ;
  * - sinon le sous-pipeline est exécuté, et ses sorties sont écrites dans le cache
  *   au fil de l'eau tout en étant transmises au statement suivant.
  *   Le cache n'est validé qu'à la fin du flux, et seulement s'il n'y a eu aucune erreur.
  *
+ * > **Note**: fonctionne comme {@link spawn} (un sous-pipeline par objet), avec
+ * > les mêmes paramètres `encoder` / `decoder` que {@link detach}.
+ *
+ * Par défaut, la clé de cache est le hash de l'objet, de la définition du sous-pipeline
+ * (`file`, `script`, `command`, `commands`, `prepend`, `append`) et de `encoder` / `decoder` :
+ * modifier l'un d'eux invalide le cache. Avec `key`, la clé est fixée par l'appelant
+ * (seuls `encoder` / `decoder` restent pris en compte, pour garder le cache lisible).
+ *
  * @name cache
- * @param {String} [file] fichier du sous-pipeline
- * @param {String} [script] script du sous-pipeline
- * @param {String} [command] commande du sous-pipeline
- * @param {String} [commands] commandes du sous-pipeline
+ * @param {String} [file] le sous-pipeline est décrit dans un fichier
+ * @param {String} [script] le sous-pipeline est décrit dans une chaîne de caractères
+ * @param {String} [commands] le sous-pipeline est décrit dans un objet
+ * @param {String} [command] le sous-pipeline est décrit dans une commande de type URL
  * @param {String} [prepend] commandes ajoutées avant
  * @param {String} [append] commandes ajoutées après
+ * @param {String} [logger] pipeline dédié (décrit dans un fichier) pour tracer ou journaliser les erreurs
  * @param {String} [key] clé de cache (défaut : hash de l'objet + définition du sous-pipeline)
  * @param {String} [location] répertoire du cache (défaut : tmpdir)
  * @param {Number} [ttl=86400000] durée de vie du cache en ms
+ * @param {String} [encoder=pack] le statement qui encode chaque objet avant son écriture dans le cache
+ * @param {String} [decoder=unpack] le statement qui décode chaque objet lu depuis le cache
  * @returns {Object}
  */
 export default async function cache(data, feed) {
@@ -173,18 +188,23 @@ export default async function cache(data, feed) {
     const commands = this.getParam('commands');
     const prepend = this.getParam('prepend');
     const append = this.getParam('append');
-    const ttl = Number(this.getParam('ttl', 24 * 60 * 60 * 1000));
+    const encoder = this.getParam('encoder', DEFAULT_ENCODER);
+    const decoder = this.getParam('decoder', DEFAULT_DECODER);
+    const ttl = Number(this.getParam('ttl', DEFAULT_TTL_MS));
     const cachePath = join(
         this.getParam('location') || tmpdir(),
         'spawn-cache'
     );
-
-    // La définition du sous-pipeline fait partie de la clé : si le script change, le cache est invalidé
-    const key = await sha(this.getParam('key') || data);
+    const explicitKey = this.getParam('key');
+    const key = await sha(
+        explicitKey
+            ? { key: explicitKey, encoder, decoder }
+            : { data, encoder, decoder }
+    );
 
     // 1. Cache hit : lecture en flux
     try {
-        const cached = await cacheGetStream(ezs, cachePath, key, ttl);
+        const cached = await cacheGetStream(ezs, cachePath, key, ttl, decoder);
         if (cached) {
             //    debug('ezs:info')(`${key} hit the cache`);
             return await feed.flow(cached);
@@ -211,8 +231,8 @@ export default async function cache(data, feed) {
     const input = ezs.createStream(ezs.objectMode());
     const logger = ezs.createTrap(this.getParam('logger'), this.getEnv());
 
-    // Écriture dans le cache : objets -> pack -> cacache
-    const packed = ezs('pack');
+    // Écriture dans le cache : objets -> encoder -> cacache
+    const packed = ezs(encoder);
     const out = cacache.put.stream(cachePath, key);
     let failed = false;
     const stored = new Promise((resolve) => {
