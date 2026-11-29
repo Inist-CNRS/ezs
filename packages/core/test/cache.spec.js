@@ -146,6 +146,8 @@ ezs.use(require('./locals')); // increment, decrement, boum
 
 // Statements utilitaires, locaux à ce fichier de test
 let calls = 0;
+let encoded = 0;
+let decodedLines = 0;
 ezs.use({
     spawnCache,
     // compte le nombre d'objets réellement traités par le sous-pipeline
@@ -163,6 +165,29 @@ ezs.use({
         }
         feed.write(data);
         feed.write(data);
+        return feed.end();
+    },
+    // encoder alternatif à pack : un objet JSON par ligne (NDJSON), compte les objets encodés
+    ndjsonEncode(data, feed) {
+        if (this.isLast()) {
+            return feed.close();
+        }
+        encoded += 1;
+        return feed.send(`${JSON.stringify(data)}\n`);
+    },
+    // decoder alternatif à unpack : les chunks lus peuvent couper une ligne en deux,
+    // on bufferise donc jusqu'au prochain saut de ligne
+    ndjsonDecode(data, feed) {
+        if (this.isLast()) {
+            return feed.close();
+        }
+        this.buffer = (this.buffer || '') + data.toString();
+        const lines = this.buffer.split('\n');
+        this.buffer = lines.pop();
+        lines.forEach((line) => {
+            decodedLines += 1;
+            feed.write(JSON.parse(line));
+        });
         return feed.end();
     },
 });
@@ -280,6 +305,104 @@ describe('spawnCache', () => {
             const second = await run([5], params); // aurait donné 6 sans la clé commune
             assert.deepStrictEqual(first, [2]);
             assert.deepStrictEqual(second, [2]);
+        }));
+
+    it('encoder et decoder valent pack et unpack par défaut (comme detach)', () =>
+        withLocation(async (location) => {
+            calls = 0;
+            const input = [1, 2, 3];
+
+            const first = await run(input, { commands: incDec, location });
+            assert.strictEqual(calls, 3);
+
+            // paramètres explicites = valeurs par défaut : c'est la même entrée de cache
+            const second = await run(input, {
+                commands: incDec,
+                location,
+                encoder: 'pack',
+                decoder: 'unpack',
+            });
+            assert.deepStrictEqual(second, first);
+            assert.strictEqual(
+                calls,
+                3,
+                'pack / unpack explicites doivent relire le cache écrit par défaut'
+            );
+        }));
+
+    it('utilise les encoder et decoder fournis pour écrire puis relire le cache', () =>
+        withLocation(async (location) => {
+            calls = 0;
+            encoded = 0;
+            decodedLines = 0;
+            const params = {
+                commands: incDec,
+                location,
+                encoder: 'ndjsonEncode',
+                decoder: 'ndjsonDecode',
+            };
+            const input = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+            const first = await run(input, params);
+            assert.strictEqual(sum(first), 54);
+            assert.strictEqual(calls, 9);
+            assert.strictEqual(encoded, 9, 'chaque sortie passe par encoder');
+            assert.strictEqual(decodedLines, 0, 'pas de lecture sur un miss');
+
+            const second = await run(input, params);
+            assert.deepStrictEqual(second, first);
+            assert.strictEqual(
+                calls,
+                9,
+                'le second passage est servi par le cache'
+            );
+            assert.strictEqual(encoded, 9, 'pas d’écriture sur un hit');
+            assert.strictEqual(
+                decodedLines,
+                9,
+                'chaque sortie passe par decoder'
+            );
+        }));
+
+    it('un autre encoder/decoder donne une autre entrée de cache', () =>
+        withLocation(async (location) => {
+            calls = 0;
+            const input = [1, 2, 3];
+            const ndjson = {
+                commands: incDec,
+                location,
+                encoder: 'ndjsonEncode',
+                decoder: 'ndjsonDecode',
+            };
+
+            const first = await run(input, { commands: incDec, location });
+            assert.strictEqual(calls, 3);
+
+            // le format change : le cache pack n'est pas relu par ndjsonDecode
+            const second = await run(input, ndjson);
+            assert.deepStrictEqual(second, first);
+            assert.strictEqual(calls, 6);
+
+            // et chaque format reste servi par son propre cache
+            await run(input, { commands: incDec, location });
+            await run(input, ndjson);
+            assert.strictEqual(calls, 6);
+        }));
+
+    it('avec une clé explicite, encoder et decoder restent pris en compte', () =>
+        withLocation(async (location) => {
+            const base = { commands: incDec, location, key: 'fixed' };
+
+            assert.deepStrictEqual(await run([1], base), [2]);
+            // même clé, autre format : pas de lecture d'un contenu illisible pour ce decoder
+            assert.deepStrictEqual(
+                await run([5], {
+                    ...base,
+                    encoder: 'ndjsonEncode',
+                    decoder: 'ndjsonDecode',
+                }),
+                [6]
+            );
         }));
 
     it('ne met pas en cache un sous-pipeline en erreur', () =>
