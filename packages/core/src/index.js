@@ -84,7 +84,13 @@ ezs.useFiles = (files) => {
     }
     return Statement.list();
 };
-ezs.addPath = (p) => ezs.settings.pluginPaths.push(p);
+ezs.addPath = (p) => {
+    // each script read adds its folder: without this check, the list grows
+    // and each plugin lookup tries every folder again
+    if (!ezs.settings.pluginPaths.includes(p)) {
+        ezs.settings.pluginPaths.push(p);
+    }
+};
 ezs.getPath = () => ezs.settings.pluginPaths;
 ezs.getCache = () => ezsCache;
 ezs.loadScript = (file) => ezs.memoize(`ezs.loadScript>${file}`, () => File(ezs, file));

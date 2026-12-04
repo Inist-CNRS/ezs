@@ -33,11 +33,12 @@ export function useFile(ezs, name) {
         'ezs-'.concat(String(bname).replace(/^ezs-/, '')),
         String(bname).concat('/src/'),
     ];
-    const plugName1 = names.map((n) => check(n)).filter(Boolean).shift();
-    const plugName2 = names.map((n) => findFileIn(ezs.getPath(), n)).filter(Boolean).shift();
+    const plugName1 = names.map((n) => check(n)).find(Boolean);
     if (plugName1) {
         return plugName1;
     }
+    // only when the name alone is not enough: each folder costs a lookup by name
+    const plugName2 = names.map((n) => findFileIn(ezs.getPath(), n)).find(Boolean);
     if (plugName2) {
         return plugName2;
     }
