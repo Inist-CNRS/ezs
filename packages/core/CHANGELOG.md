@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.2.11](https://github.com/Inist-CNRS/ezs/compare/@ezs/core@4.2.10...@ezs/core@4.2.11) (2026-12-04)
+
+### Bug Fixes
+
+-   🐛 add each plugin path once and search them only when needed ([7a2aab0](https://github.com/Inist-CNRS/ezs/commit/7a2aab0eccc4264501cc983b18302d36b13ffd29))
+
 ## [4.2.10](https://github.com/Inist-CNRS/ezs/compare/@ezs/core@4.2.9...@ezs/core@4.2.10) (2026-11-29)
 
 ### Bug Fixes
