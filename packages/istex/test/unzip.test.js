@@ -1,5 +1,6 @@
 import assert from 'assert';
 import fs from 'fs';
+import { Readable } from 'stream';
 
 import ezs from '../../core/src';
 
@@ -139,4 +140,17 @@ describe('ISTEXUnzip', () => {
                 done();
             });
     });
+
+    it('should return an error, instead of hanging, on a large file that is not a zip', (done) => {
+        // many chunks: more than the input buffer can hold once the unzip failed
+        const line = Buffer.from(`${JSON.stringify({ title: 'x'.repeat(1000) })}\n`);
+        Readable.from(Array(1000).fill(line), { objectMode: false })
+            .pipe(ezs('ISTEXUnzip'))
+            .pipe(ezs.catch())
+            .on('error', (e) => {
+                assert(e instanceof Error);
+                assert(e.message.includes('invalid signature'));
+                done();
+            });
+    }, 5000);
 });

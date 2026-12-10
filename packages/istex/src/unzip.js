@@ -35,6 +35,16 @@ export default function ISTEXUnzip(data, feed) {
                 }
             })
             .promise();
+        // A file that is not a zip fails at its first bytes, and unzipper stops
+        // reading the input: drain it, or the next write waits forever.
+        this.whenFinish.catch((e) => {
+            this.error = e;
+            this.input.resume();
+        });
+    }
+    if (this.error) {
+        feed.stop(this.error);
+        return;
     }
     if (this.isLast()) {
         this.whenFinish
