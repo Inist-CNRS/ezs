@@ -187,6 +187,8 @@ describe(' through server(s)', () => {
             it('buggy6.ini (pack, error thrown)', failInPack('buggy6.ini', 'Plaf!', 'identity', { allDataFirst: false }));
             it('buggy7.ini (pack, error sent, gzip)', failInPack('buggy7.ini', 'Plof!', 'gzip'));
             it('buggy8.ini (pack with a path)', failInPack('buggy8.ini', 'Plof!', 'gzip', { unpackParams: { path: 'value' } }));
+            // the data that follows the error in the pipeline is dropped
+            it('buggy9.ini (pack, error sent before data)', failInPack('buggy9.ini', 'Plic!', 'identity'));
         });
     }
 

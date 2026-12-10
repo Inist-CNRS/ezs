@@ -1,5 +1,6 @@
-import { PassThrough, Readable } from 'stream';
+import { once, PassThrough, Readable } from 'stream';
 import ezs from '../src';
+import Feed from '../src/feed';
 
 ezs.use({
     feedSpecSource(data, feed) {
@@ -27,6 +28,34 @@ describe('feed', () => {
     const { timeout } = ezs.settings.feed;
     beforeEach(() => { ezs.settings.feed.timeout = 300; });
     afterEach(() => { ezs.settings.feed.timeout = timeout; });
+
+    it('closes an autoclose flow whose stream finished while it waited for the reader', async () => {
+        const stream = new PassThrough({ objectMode: true });
+        const pushed = [];
+        let feed;
+        const sealed = new Promise((resolve) => {
+            feed = new Feed(
+                ezs,
+                (data) => {
+                    pushed.push(data);
+                    return false; // the reader is never ready: the flow pauses
+                },
+                resolve,
+                () => {},
+                () => {
+                    // the stream finishes while the flow is paused
+                    stream.end();
+                    return once(stream, 'finish');
+                },
+            );
+        });
+        feed.engine = { funcName: 'test' };
+        feed.flow(stream, { autoclose: true });
+        stream.write({ a: 1 });
+        await sealed;
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(pushed).toEqual([{ a: 1 }, null]);
+    });
 
     it('does not throw when an abandoned flow times out after a failure downstream', (done) => {
         const handled = [];
