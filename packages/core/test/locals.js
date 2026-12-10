@@ -193,6 +193,17 @@ function plof(data, feed) {
 }
 
 
+// an error sent as an item, followed by data in the same call
+function plic(data, feed) {
+    if (this.isLast()) {
+        return feed.close();
+    }
+    if (data === 7) {
+        feed.write(new Error('Plic!'));
+    }
+    return feed.send(data);
+}
+
 function splish(data, feed) {
     if (this.isLast()) {
         return feed.close();
@@ -262,6 +273,7 @@ export default {
     plouf,
     plaf,
     plof,
+    plic,
     splish,
     splash,
     throttleMilli,
